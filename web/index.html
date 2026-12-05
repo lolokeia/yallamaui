@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-lkey="main-title">YALLAMAUI - Main</title>
+  <link rel="stylesheet" href="/static/style.css?v=7">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" crossorigin="anonymous" media="print" onload="this.media='all'">
+
+    <!-- The loading of KaTeX is deferred to speed up page rendering -->
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" crossorigin="anonymous"></script>
+
+    <!-- To automatically render math in text elements, include the auto-render extension: -->
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+        onload="if (window.renderLatex) renderLatex();"></script>
+
+    <!-- Outline icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lolokeia/fluent-icons-webfont@main/fluent-icons-outline.css">
+
+    <!-- Filled icons-->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lolokeia/fluent-icons-webfont@main/fluent-icons-filled.css">
+</head>
+<body>
+    <div class="toast-container"></div>
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <span class="sidebar-brand-title" data-lkey="title">YAllamaUI</span>
+                <select id="langSelect" style="background:var(--bg-normal); color:var(--text-active); border:1px solid var(--border-subtle); border-radius:6px; padding:3px 6px; font-size:11.5px;"></select>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span id="currentUserBadge" style="font-size:13px; font-weight:600; color:var(--text-active);"></span>
+            </div>
+            <div id="userQuotaBadge" style="font-size:11.5px; margin-bottom:10px; display:none;"></div>
+
+            <div style="display:flex; gap:6px;">
+                <button type="button" id="btnNewChat" class="btn btn-primary" style="flex:1;">
+                    <i class="fi-filled fi-add"></i> <span data-lkey="new-chat">New chat</span>
+                </button>
+                <button type="button" id="btnNewPresetSidebar" class="btn btn-secondary" data-perm="presets.manage" data-lkey-title="new-preset" title="New preset">
+                    <i class="fi-filled fi-sparkle"></i>
+                </button>
+            </div>
+
+            <div id="chatList" class="chat-list"></div>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-preset-box" data-perm="chat.select_preset">
+                    <label for="sidebarPresetSelect" data-lkey="active-preset">Active preset:</label>
+                    <select id="sidebarPresetSelect"></select>
+                </div>
+
+                <div class="sidebar-status-box">
+                    <div class="sidebar-status-row">
+                        <span id="sidebarStatusDot" class="status-dot"></span>
+                        <img id="sidebarLoadingSpinner" src="/static/loading.webp" class="yl-spinner-xs" style="display:none;" alt="">
+                        <span id="sidebarStatusText" style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">LLM: Stopped</span>
+                    </div>
+                    <div class="sidebar-progress-bg">
+                        <div id="sidebarContextFill" class="sidebar-progress-fill" style="width:0%;"></div>
+                    </div>
+                    <div id="sidebarContextLabel" class="sidebar-context-label">0 / 0 (0%)</div>
+                </div>
+
+                <div style="display:flex; gap:6px;">
+                    <button type="button" id="btnOpenSettings" class="btn btn-secondary" style="flex:1;" data-any-perm="llm.control,presets.manage,users.manage,config.manage">
+                        <i class="fi-filled fi-settings"></i> <span data-lkey="settings">Settings</span>
+                    </button>
+                    <button type="button" id="btnOpenFiles" class="btn btn-secondary" style="flex:1;" data-perm="ws.read">
+                        <i class="fi-filled fi-folder"></i> <span data-lkey="file-manager">File manager</span>
+                    </button>
+                </div>
+
+                <button type="button" id="btnLogout" class="btn btn-danger btn-block">
+                    <i class="fi-filled fi-arrow_exit"></i> <span data-lkey="logout">Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="chat-main">
+            <header class="mobile-header">
+                <button type="button" id="btnMobileMenu" class="btn btn-secondary">
+                    <i class="fi-filled fi-navigation"></i> <span data-lkey="menu">Menu</span>
+                </button>
+                <strong data-lkey="title">YAllamaUI</strong>
+                <button type="button" id="btnNewChatMobile" class="btn btn-primary">+</button>
+            </header>
+
+            <div id="chatMessages" class="chat-messages"></div>
+
+            <button type="button" id="scrollBottomBtn" class="scroll-bottom-btn" data-lkey-title="scroll-bottom" title="Scroll to bottom">
+                <i class="fi-filled fi-arrow_down"></i>
+            </button>
+
+            <div class="chat-input-area">
+                <div id="streamControls" class="stream-controls" style="display:none;">
+                    <button type="button" id="stopGenBtn" class="btn btn-danger">
+                        <i class="fi-filled fi-stop"></i> <span data-lkey="gen-stop">Stop</span>
+                    </button>
+                    <button type="button" id="continueGenBtn" class="btn btn-warning" style="display:none;">
+                        <i class="fi-filled fi-play"></i> <span data-lkey="gen-continue">Continue</span>
+                    </button>
+                </div>
+
+                <div class="chat-input-box">
+                    <div id="chatAttachmentsBar" class="chat-attachments-bar" style="display:none;"></div>
+                    <div class="chat-input-row">
+                        <input type="file" id="chatMediaInput" accept="image/*" multiple style="display:none;">
+                        <button type="button" id="chatAttachBtn" class="attach-btn" style="display:none;" data-lkey-title="attach-image" title="Attach image">
+                            <i class="fi-filled fi-image"></i>
+                        </button>
+                        <textarea id="messageInput" rows="1" data-lkey-p="ai-write" placeholder="Write a message..."></textarea>
+                        <button type="button" id="btnSendMsg" class="send-btn-modern">
+                            <i class="fi-filled fi-send"></i> <span data-lkey="send">Send</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <!-- Settings Modal -->
+    <div id="llmModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="preset-tabs">
+                    <button type="button" id="modalTab_llm" class="preset-tab active" data-any-perm="llm.control,presets.manage">
+                        <i class="fi-filled fi-bot"></i> <span data-lkey="llm">LLM</span>
+                    </button>
+                    <button type="button" id="modalTab_users" class="preset-tab" data-perm="users.manage">
+                        <i class="fi-filled fi-people"></i> <span data-lkey="Users">Users</span>
+                    </button>
+                    <button type="button" id="modalTab_config" class="preset-tab" data-perm="config.manage">
+                        <i class="fi-filled fi-wrench"></i> <span data-lkey="Config">Config</span>
+                    </button>
+                    <button type="button" id="modalTab_searxng" class="preset-tab" data-perm="config.manage">
+                        <i class="fi-filled fi-search"></i> <span data-lkey="SearXNG">SearXNG</span>
+                    </button>
+                </div>
+                <button type="button" id="btnCloseSettings" class="close-btn">✕</button>
+            </div>
+
+            <!-- Tab 1: LLM & Presets -->
+            <div id="tabPane_llm">
+                <div class="preset-bar" data-perm="presets.manage">
+                    <select id="presetSelect"></select>
+                    <button type="button" id="btnPresetNew" class="btn btn-secondary" data-lkey="new-preset">New preset</button>
+                    <button type="button" id="btnPresetSave" class="btn btn-primary" data-lkey="save">Save</button>
+                    <button type="button" id="btnPresetSaveAs" class="btn btn-secondary" data-lkey="save-as">Save as</button>
+                    <button type="button" id="btnPresetDelete" class="btn btn-danger"><i class="fi fi-delete"></i></button>
+                </div>
+
+                <div class="form-row" data-perm="presets.manage">
+                    <div class="form-group">
+                        <label for="presetNameInput" data-lkey="preset-name">Preset name</label>
+                        <input type="text" id="presetNameInput">
+                    </div>
+                    <div class="form-group">
+                        <label for="presetProviderSelect" data-lkey="provider-label">Backend provider</label>
+                        <select id="presetProviderSelect"></select>
+                    </div>
+                </div>
+
+                <!-- Dynamic fields for Ollama / OpenAI-compatible APIs -->
+                <div id="providerDynamicFields" class="provider-dyn-box" style="display:none;" data-perm="presets.manage"></div>
+
+                <!-- Local llama.cpp Server Controls & Flags -->
+                <div id="localLlamaControls">
+                    <div class="status-box" data-perm="llm.control">
+                        <div class="status-row">
+                            <span id="llmStatusIndicator" class="status-dot"></span>
+                            <span id="llmStatusText">Stopped</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div id="contextProgressBar" class="progress-bar-fill" style="width:0%;"></div>
+                        </div>
+                        <div id="contextLabels" class="context-labels"><span>Context: 0 / 0</span><span>0%</span></div>
+                        <div class="btn-group">
+                            <button type="button" id="btnLlmStart" class="btn btn-success"><i class="fi-filled fi-play"></i> <span data-lkey="start">Start</span></button>
+                            <button type="button" id="btnLlmStop" class="btn btn-danger"><i class="fi-filled fi-stop"></i> <span data-lkey="stop">Stop</span></button>
+                            <button type="button" id="btnLlmRestart" class="btn btn-warning"><i class="fi-filled fi-arrow_clockwise"></i> <span data-lkey="restart">Restart</span></button>
+                        </div>
+                        <div id="commandPreview" class="command-preview"></div>
+                        <div id="logConsole" class="log-console" data-lkey="logs">Llama logs will be shown here</div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="modelSelect" data-lkey="model">Model</label>
+                            <select id="modelSelect"></select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group"><label>NGL (-ngl)</label><input type="number" id="nglInput" value="99"></div>
+                        <div class="form-group"><label>Context (-c)</label><input type="number" id="ctxInput" value="16384"></div>
+                        <div class="form-group"><label>Threads (-t)</label><input type="number" id="threadsInput" value="99"></div>
+                        <div class="form-group">
+                            <label>Flash Attn (-fa)</label>
+                            <select id="faInput">
+                                <option value="off">off</option>
+                                <option value="on">on</option>
+                                <option value="auto">auto</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label data-lkey="llm-flags">LLM flags</label>
+                            <input type="text" id="extraArgsInput" value="--jinja">
+                        </div>
+                        <div class="form-group">
+                            <label style="display:flex; align-items:center; gap:6px;">
+                                <input type="checkbox" id="multimodalCheck"> <span data-lkey="multimodal">Multimodal</span>
+                            </label>
+                            <input type="text" id="mmprojInput" placeholder="mmproj-model-f16.gguf" disabled>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sampling & Tools -->
+                <div class="form-row">
+                    <div class="form-group"><label>Temperature</label><input type="number" step="0.05" id="tempInput" value="0.6"></div>
+                    <div class="form-group"><label>Top P</label><input type="number" step="0.05" id="toppInput" value="0.95"></div>
+                    <div class="form-group"><label>Top K</label><input type="number" id="topkInput" value="20"></div>
+                    <div class="form-group"><label>Presence Penalty</label><input type="number" step="0.05" id="prespInput" value="0.1"></div>
+                    <div class="form-group"><label>Max Tokens</label><input type="number" id="maxTokensInput" value="16384"></div>
+                </div>
+
+                <div class="form-group" data-perm="presets.manage">
+                    <label data-lkey="tools-available">Tools available</label>
+                    <div id="presetToolsGrid" class="tools-grid"></div>
+                </div>
+
+                <div class="form-group" data-perm="presets.manage">
+                    <label for="systemPromptInput" data-lkey="custom-prompt">Custom system prompt</label>
+                    <textarea id="systemPromptInput" rows="3"></textarea>
+                </div>
+            </div>
+            <!-- Tab 2: Users & Granular Permissions -->
+            <div id="tabPane_users" style="display:none;">
+                <div id="usersListContainer" style="display:flex; flex-direction:column; gap:6px; margin-bottom:14px;"></div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label data-lkey="login">Login</label>
+                        <input type="text" id="usrLoginInput" placeholder="user1">
+                    </div>
+                    <div class="form-group">
+                        <label data-lkey="password">Password</label>
+                        <input type="password" id="usrPassInput" placeholder="••••••">
+                    </div>
+                    <div class="form-group">
+                        <label data-lkey="role">Role template</label>
+                        <select id="usrRoleInput">
+                            <option value="user">user</option>
+                            <option value="moderator">moderator</option>
+                            <option value="restricted">restricted</option>
+                            <option value="admin">admin</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label data-lkey="token-limit">Token limit</label>
+                        <input type="number" id="usrLimitInput" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label data-lkey="workdir">WorkDir</label>
+                        <select id="usrWsModeInput">
+                            <option value="shared" data-lkey="shared-folder">Shared</option>
+                            <option value="personal" data-lkey="personal-folder">Personal</option>
+                            <option value="custom" data-lkey="custom-folder">Custom</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label data-lkey="name-folder">Folder name</label>
+                        <input type="text" id="usrWsCustomInput" disabled>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label data-lkey="user-permissions-title">Granular permissions</label>
+                    <div id="userPermissionsGrid" class="tools-grid"></div>
+                </div>
+
+                <div class="btn-group">
+                    <button type="button" id="btnNewUserForm" class="btn btn-secondary"><i class="fi-filled fi-add"></i> <span data-lkey="new-user-btn">New user</span></button>
+                    <button type="button" id="btnSaveUser" class="btn btn-primary" data-lkey="save-user">Create (update) user</button>
+                    <button type="button" id="btnResetUserLimit" class="btn btn-secondary" data-lkey="resetlimit-user">Reset user limit</button>
+                </div>
+
+            </div>
+
+            <!-- Tab 3: Declarative Config & Skills -->
+            <div id="tabPane_config" style="display:none;">
+                <div id="dynamicConfigContainer" style="display:flex; flex-direction:column; gap:10px;"></div>
+                <div class="btn-group" style="margin-top:12px;">
+                    <button type="button" id="btnSaveConfig" class="btn btn-primary" data-lkey="save">Save</button>
+                </div>
+            </div>
+
+            <!-- Tab 4: SearXNG External Search Setup -->
+            <div id="tabPane_searxng" style="display:none;">
+                <div class="fg-card" style="margin-bottom:10px;">
+                    <p style="font-size:12.5px; color:var(--text-inactive); line-height:1.5;" data-lkey="searxng-info-banner">
+                        SearXNG is not bundled with YAllamaUI and must be installed separately (e.g., via Docker). Enable JSON format in its settings.yml and specify its host and port below.
+                    </p>
+                </div>
+                <div id="searxngConfigContainer" style="display:flex; flex-direction:column; gap:10px;"></div>
+                <div class="btn-group" style="margin-top:12px;">
+                    <button type="button" id="btnSaveSearxng" class="btn btn-primary" data-lkey="save">Save</button>
+                    <button type="button" id="btnTestSearxng" class="btn btn-secondary">
+                        <img id="searxngTestSpinner" src="/static/loading.webp" class="yl-spinner-xs" style="display:none;" alt="">
+                        <span data-lkey="searxng-test-btn">Test connection</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="settingsAppVersion" class="settings-version-footer">Application version: v1.0.0</div>
+        </div>
+    </div>
+
+    <!-- Workspace File Manager Modal -->
+    <div id="filesModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <button type="button" id="btnWsGoUp" class="btn btn-secondary"><i class="fi-filled fi-arrow_up"></i> <span data-lkey="fm-goup">Go up</span></button>
+                    <span id="wsCurrentPath" style="font-family:monospace; color:var(--accent-light);">/</span>
+                    <button type="button" id="btnWsNewFile" class="btn btn-secondary" data-perm="ws.write">+ File</button>
+                    <button type="button" id="btnWsNewFolder" class="btn btn-secondary" data-perm="ws.write">+ Folder</button>
+                    <button type="button" id="btnWsUpload" class="btn btn-primary" data-perm="ws.write"><i class="fi-filled fi-arrow_upload"></i> <span data-lkey="upload">Upload</span></button>
+                    <input type="file" id="wsUploadInput" multiple style="display:none;">
+                </div>
+                <button type="button" id="btnCloseFiles" class="close-btn">✕</button>
+            </div>
+
+            <div>
+                <div id="wsFileList" style="display:flex; flex-direction:column; gap:6px;"></div>
+                <div style="flex:1; display:flex; flex-direction:column; gap:8px; min-width:0;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span id="wsEditingFile" style="font-size:13px; color:var(--text-inactive);" data-lkey="fm-choose">Choose file</span>
+                        <button type="button" id="wsSaveBtn" class="btn btn-success" style="display:none;" data-lkey="save">Save</button>
+                    </div>
+                    <textarea id="wsFileEditor" style="flex:1; width:100%; background:var(--bg-normal); color:var(--text-active); border:1px solid var(--border-subtle); border-radius:8px; padding:12px; font-family:monospace; font-size:13px; resize:none;"></textarea>
+                    <div id="wsMediaViewer" style="display:none; flex:1; justify-content:center; align-items:center; background:var(--bg-normal); border:1px solid var(--border-subtle); border-radius:8px; padding:12px; overflow:auto;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

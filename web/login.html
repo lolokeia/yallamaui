@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-lkey="login-title">Login - YAllamaUI</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Outline icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lolokeia/fluent-icons-webfont@main/fluent-icons-outline.css">
+
+    <!-- Filled icons-->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lolokeia/fluent-icons-webfont@main/fluent-icons-filled.css">
+</head>
+<body>
+    <div class="toast-container"></div>
+    <div class="login-container">
+        <div class="login-box msg-enter">
+            <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+                <select id="langSelect" style="background:var(--bg-normal); color:var(--text-active); border:1px solid var(--border-subtle); border-radius:6px; padding:4px 8px; font-size:12px;"></select>
+            </div>
+            <h1 data-lkey="title">YAllamaUI</h1>
+            <p class="subtitle" data-lkey="login-tooltip">Log in</p>
+            <form id="loginForm">
+                <div class="form-group" style="text-align:left;">
+                    <label for="usernameInput" data-lkey="login">Login</label>
+                    <input type="text" id="usernameInput" data-lkey-p="login-placeholder" placeholder="Enter login" required autofocus>
+                </div>
+                <div class="form-group" style="text-align:left;">
+                    <label for="passwordInput" data-lkey="password">Password</label>
+                    <input type="password" id="passwordInput" data-lkey-p="password-placeholder" placeholder="Enter password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" style="margin-top:12px;" data-lkey="log-in">Log in</button>
+            </form>
+            <div id="loginError" class="error-message"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initLanguages, setLanguage, t } from '/static/js/core/i18n.js';
+
+        await initLanguages();
+        document.getElementById('langSelect')?.addEventListener('change', (e) => setLanguage(e.target.value));
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById('loginError');
+            errEl.textContent = '';
+            const username = document.getElementById('usernameInput').value.trim();
+            const password = document.getElementById('passwordInput').value;
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errEl.textContent = data.detail || t('err-login-failed');
+                    return;
+                }
+                window.location.href = '/';
+            } catch (err) {
+                errEl.textContent = err.message;
+            }
+        });
+    </script>
+</body>
+</html>
