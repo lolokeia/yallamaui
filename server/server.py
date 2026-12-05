@@ -23,6 +23,9 @@ from . import providers
 from .llm_manager import LlamaProcessManager
 from .storage import ChatStorage
 from .engine import AgentEngine
+from . import security, updater
+from . import stats
+
 
 app = FastAPI(title="YAllamaUI API", version=config.get_app_version())
 
@@ -55,22 +58,22 @@ def _ensure_default_admin() -> None:
 _ensure_default_admin()
 
 
-def create_signed_token(username: str) -> str:
-    session_id = secrets.token_hex(16)
-    payload = f"{username}.{session_id}"
-    sig = hmac.new(SECRET_KEY, payload.encode("utf-8"), hashlib.sha256).hexdigest()
-    return f"{payload}.{sig}"
-
 
 def get_token_username(token: Optional[str]) -> Optional[str]:
-    if not token or token.count(".") != 2:
-        return None
-    username, session_id, sig = token.split(".", 2)
-    payload = f"{username}.{session_id}"
-    expected = hmac.new(SECRET_KEY, payload.encode("utf-8"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(sig, expected):
+    username = security.verify_signed_token(token)
+    if not username:
         return None
     return username if username in config.load_users() else None
+
+@app.middleware("http")
+async def csrf_and_security_headers(request: Request, call_next):
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path != "/api/login":
+        if request.headers.get("X-Requested-With") != "YAllamaUI":
+            return Response(content='{"detail":"Missing CSRF header"}', status_code=403, media_type="application/json")
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "SAMEORIGIN"
+    return resp
 
 
 def get_current_user_rec(request: Request) -> dict:
@@ -114,21 +117,33 @@ async def serve_file(filepath: str, request: Request):
 
 
 @app.post("/api/login")
-async def login(response: Response, data: dict = Body(...)):
+async def login(request: Request, response: Response, data: dict = Body(...)):
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, retry_after = security.login_limiter.check_allowed(client_ip)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many failed login attempts. Try again in {retry_after}s.",
+        )
+
     username = (data.get("username") or "").strip().lower()
     password = data.get("password") or ""
     user_rec = config.load_users().get(username)
     if not user_rec or not config.verify_password(password, user_rec.get("password_hash", "")):
+        security.login_limiter.record_failure(client_ip)
         raise HTTPException(status_code=401, detail="Invalid username or password")
+
+    security.login_limiter.clear(client_ip)
     response.set_cookie(
         "auth_token",
-        create_signed_token(username),
+        security.create_signed_token(username),
         httponly=True,
         samesite="lax",
         max_age=86400 * 7,
         secure=os.getenv("HTTPS", "").lower() == "true",
     )
     return {"status": "ok", "username": username, "role": user_rec.get("role", "user")}
+
 
 
 @app.post("/api/logout")
@@ -459,8 +474,20 @@ def _run_agent_background(
                     cached_tokens=event.get("cached_tokens", 0),
                     completion_tokens=event.get("completion_tokens", 0),
                 )
+                stats.record_usage(
+                    username=session.username,
+                    chat_id=session.chat_id,
+                    preset_name=event.get("preset_name", ""),
+                    provider=event.get("provider", ""),
+                    model_name=event.get("model_name", ""),
+                    input_new=event.get("prompt_tokens", 0),
+                    input_cached=event.get("cached_tokens", 0),
+                    output_tokens=event.get("completion_tokens", 0),
+                    total_tokens=event.get("tokens", 0),
+                    tps=event.get("tps", 0.0),
+                    tools_used=event.get("tools_used") or [],
+                )
                 continue
-
             if etype == "thought_chunk":
                 if ui_steps and ui_steps[-1].get("type") == "thought":
                     ui_steps[-1]["text"] += event.get("text", "")
@@ -498,6 +525,7 @@ def _run_agent_background(
                     target["status"] = event["status"]
             elif etype == "answer" and event.get("tps"):
                 last_tps = event["tps"]
+
 
             session.push(event)
 
@@ -673,8 +701,12 @@ async def delete_chat(chat_id: str, request: Request):
 
 @app.get("/api/llm/models")
 async def list_models(request: Request):
-    require_user(request)
+    rec = get_current_user_rec(request)
+    perms = rec["_resolved_permissions"]
+    if "presets.manage" not in perms and "llm.control" not in perms:
+        raise HTTPException(status_code=403, detail="Permission denied")
     return llm_manager.scan_models()
+
 
 
 @app.post("/api/providers/models")
@@ -689,11 +721,20 @@ async def list_provider_models(request: Request, body: dict = Body(default={})):
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Failed to fetch models: {e}")
 
-
 @app.get("/api/llm/status")
 async def llm_status(request: Request):
-    require_user(request)
-    return llm_manager.status()
+    rec = get_current_user_rec(request)
+    st = llm_manager.status()
+    if "llm.control" not in rec["_resolved_permissions"]:
+        st = {
+            "running": st["running"],
+            "pid": None,
+            "phase": st["phase"],
+            "context_usage": st["context_usage"],
+            "logs": [],
+        }
+    return st
+
 
 
 @app.post("/api/llm/start")
@@ -751,10 +792,19 @@ async def list_presets(request: Request):
     can_manage = "presets.manage" in rec["_resolved_permissions"]
     out = []
     for p in config.load_presets().values():
-        item = dict(p)
-        if not can_manage and item.get("api_key"):
-            item["api_key"] = "********"
-        out.append(item)
+        if can_manage:
+            item = dict(p)
+            if item.get("api_key"):
+                item["api_key"] = security.mask_secret(item["api_key"])
+            out.append(item)
+        else:
+            out.append({
+                "id": p.get("id"),
+                "name": p.get("name"),
+                "provider": p.get("provider", "llama_cpp"),
+                "multimodal": bool(p.get("multimodal")),
+                "allowed_tools": p.get("allowed_tools"),
+            })
     return out
 
 
@@ -764,9 +814,21 @@ async def save_preset(request: Request, preset: dict = Body(...)):
     presets = config.load_presets()
     preset_id = preset.get("id") or f"preset_{int(time.time() * 1000)}"
     preset["id"] = preset_id
+    old_preset = presets.get(preset_id) or {}
+    raw_key = str(preset.get("api_key") or "").strip()
+    if security.is_masked_secret(raw_key):
+        preset["api_key"] = old_preset.get("api_key", "")
+    elif raw_key:
+        preset["api_key"] = security.encrypt_secret(raw_key)
+    else:
+        preset["api_key"] = ""
     presets[preset_id] = preset
     config.save_presets(presets)
-    return {"status": "ok", "preset": preset}
+    safe_copy = dict(preset)
+    if safe_copy.get("api_key"):
+        safe_copy["api_key"] = security.mask_secret(safe_copy["api_key"])
+    return {"status": "ok", "preset": safe_copy}
+
 
 
 @app.delete("/api/presets/{preset_id}")
@@ -902,6 +964,33 @@ async def list_languages():
             pass
         langs.append({"code": code, "name": label})
     return langs or [{"code": "en", "name": "English"}]
+
+
+@app.get("/api/system/updates/check")
+async def check_system_updates(request: Request):
+    require_perm("config.manage", request)
+    try:
+        return await asyncio.to_thread(updater.check_for_updates)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Update check failed: {e}")
+
+
+@app.post("/api/system/updates/apply")
+async def apply_system_update(request: Request, data: dict = Body(...)):
+    require_perm("config.manage", request)
+    url = str(data.get("download_url") or "").strip()
+    try:
+        res = await asyncio.to_thread(updater.apply_update, url)
+        return res
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Update failed: {e}")
+
+@app.get("/api/admin/stats")
+async def get_admin_stats(request: Request, days: int = 30):
+    require_perm("config.manage", request)
+    safe_days = max(0, min(3650, int(days)))
+    return await asyncio.to_thread(stats.get_summary, safe_days)
+
 
 @app.get("/login")
 async def login_page(request: Request):

@@ -522,6 +522,22 @@ def fetch_url(url: str) -> str:
 
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+
+        import urllib.request, urllib.parse, html, socket, ipaddress
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return "Error: only http/https URLs are allowed."
+        host_low = parsed.hostname.lower()
+        if host_low in ("localhost", "localhost.localdomain"):
+            return "Error: access to local/private network addresses is forbidden."
+        try:
+            for info in socket.getaddrinfo(host_low, None):
+                ip = ipaddress.ip_address(info[4][0])
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                    return "Error: access to local/private network addresses is forbidden."
+        except Exception:
+            return "Error: could not resolve hostname."
+
         with urllib.request.urlopen(req, timeout=15) as resp:
             charset = resp.headers.get_content_charset() or "utf-8"
             raw_html = resp.read().decode(charset, errors="replace")

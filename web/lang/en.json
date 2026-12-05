@@ -21,7 +21,14 @@
     "menu": "Menu",
     "app-version-label": "Application version",
 
-    "empty-chat-title": "How can I help you today?",
+    "empty-chat-title-1": "How can I help you today?",
+    "empty-chat-title-2": "What shall we work on today?",
+    "empty-chat-title-3": "Where should we start?",
+    "empty-chat-title-4": "What's on your mind?",
+    "empty-chat-title-5": "What problem are we solving today?",
+
+
+
     "empty-chat-sub": "Ask a question, run Python code in the sandbox, analyze files, or search the web.",
     "ai-thinking-status": "Thinking...",
     "scroll-bottom": "Scroll to bottom",
@@ -247,6 +254,34 @@
     "stage_done": "done",
 
     "unsaved-changes-title": "Unsaved changes",
-    "unsaved-changes-msg": "You have unsaved changes. Discard them and leave?"
+    "unsaved-changes-msg": "You have unsaved changes. Discard them and leave?",
 
+    "tab-updates": "Updates & Credits",
+    "tab-stats": "Statistics",
+    "upd-current-ver": "Installed version",
+    "upd-check-btn": "Check for updates",
+    "upd-install-btn": "Install update",
+    "upd-available": "Available: {version} ({date})",
+    "upd-up-to-date": "You are on the latest version ({version})",
+    "upd-confirm-install": "Install {version}? Your users, presets, chats, and models will be preserved.",
+    "upd-installed-title": "Update installed",
+    "upd-installed-msg": "Updated {count} files to {version}. Please restart the server to apply backend changes.",
+    "credits-title": "Credits & License",
+    "credits-body": "Created by <strong>lolokeia</strong> • Distributed under the <strong>MIT License</strong>.",
+    "stats-days-1": "Today (1 day)",
+    "stats-days-7": "Last 7 days",
+    "stats-days-30": "Last 30 days",
+    "stats-days-all": "All time",
+    "stats-by-user": "Usage by User",
+    "stats-by-model": "Usage by Model",
+    "stats-col-user": "User",
+    "stats-col-requests": "Requests",
+    "stats-col-in-new": "Input (new)",
+    "stats-col-kv-cache": "KV-Cache",
+    "stats-col-output": "Output",
+    "stats-col-total": "Total",
+    "stats-col-speed": "Avg Speed",
+    "stats-col-model": "Model",
+    "stats-col-provider": "Provider",
+    "stats-no-data": "No data yet"
 }

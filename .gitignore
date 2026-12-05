@@ -37,3 +37,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+.secret_key
+stats.db*

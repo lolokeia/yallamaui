@@ -7,7 +7,7 @@ import urllib.parse
 import urllib.request
 import http.client
 from typing import Dict, Any, Generator, Optional, List, Type
-
+from .security import decrypt_secret
 from . import config
 
 THINK_RE = re.compile(r"<think>.*?</think>\s*", flags=re.DOTALL)
@@ -267,7 +267,7 @@ class OpenAICompatProvider(BaseLLMProvider):
         base = str(params.get("api_base_url") or "https://openai.com").strip().rstrip("/")
         if base.endswith("/v1"):
             base = base[:-3]
-        key = str(params.get("api_key") or "").strip()
+        key = decrypt_secret(str(params.get("api_key") or ""))
         model = str(params.get("api_model") or "").strip()
         if not model:
             raise ValueError("Model ID is required for OpenAI-compatible provider.")
@@ -277,7 +277,7 @@ class OpenAICompatProvider(BaseLLMProvider):
         base = str(params.get("api_base_url") or "https://openai.com").strip().rstrip("/")
         if base.endswith("/v1"):
             base = base[:-3]
-        key = str(params.get("api_key") or "").strip()
+        key = decrypt_secret(str(params.get("api_key") or ""))
         headers = {"User-Agent": "YAllamaUI"}
         if key:
             headers["Authorization"] = f"Bearer {key}"

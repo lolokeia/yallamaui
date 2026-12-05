@@ -201,13 +201,29 @@ class AgentEngine:
                         break
 
                 if llm_result.get("tokens_used"):
+                    model_id = (
+                        params.get("api_model")
+                        or (params.get("model_path", "").replace("\\", "/").split("/")[-1])
+                        or "default"
+                    )
+                    step_tools = [
+                        tc.get("function", {}).get("name", "")
+                        for tc in (llm_result.get("tool_calls") or [])
+                        if tc.get("function", {}).get("name")
+                    ]
                     yield {
                         "type": "usage",
                         "tokens": llm_result["tokens_used"],
                         "prompt_tokens": llm_result.get("prompt_tokens", 0),
                         "cached_tokens": llm_result.get("cached_tokens", 0),
                         "completion_tokens": llm_result.get("completion_tokens", 0),
+                        "tps": llm_result.get("tps", 0.0),
+                        "provider": params.get("provider") or "llama_cpp",
+                        "model_name": model_id,
+                        "preset_name": params.get("name") or "",
+                        "tools_used": step_tools,
                     }
+
 
                 if llm_result.get("tps"):
                     last_tps = llm_result["tps"]

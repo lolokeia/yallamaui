@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 APP_NAME = "YAllamaUI"
-APP_VERSION = "v1.0.0"
+APP_VERSION = "v1.1.0"
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SERVER_DIR = ROOT_DIR / "server"
@@ -101,7 +101,6 @@ def resolve_user_permissions(user_rec: dict) -> list[str]:
     role = user_rec.get("role", "user")
     return list(ROLE_TEMPLATES.get(role, ROLE_TEMPLATES["user"]))
 DEFAULT_RUNTIME_CONFIG = {
-    "app_version": APP_VERSION,
     "web_host": DEFAULT_WEB_HOST,
     "web_port": DEFAULT_WEB_PORT,
     "llama_host": DEFAULT_LLAMA_HOST,
@@ -160,7 +159,6 @@ DEFAULT_RUNTIME_CONFIG = {
 }
 
 RUNTIME_CONFIG_META = {
-    "app_version": {"section": "general", "label_key": "cfg-app-version", "desc_key": "cfg-app-version-desc", "type": "text"},
     "web_host": {"section": "network", "label_key": "cfg-web-host", "desc_key": "cfg-web-host-desc", "type": "text"},
     "web_port": {"section": "network", "label_key": "cfg-web-port", "desc_key": "cfg-web-port-desc", "type": "int", "min": 1, "max": 65535},
     "llama_host": {"section": "network", "label_key": "cfg-llama-host", "desc_key": "cfg-llama-host-desc", "type": "text"},
@@ -201,8 +199,8 @@ def load_runtime_config() -> dict:
 
 
 def get_app_version() -> str:
-    ver = str(load_runtime_config().get("app_version") or APP_VERSION).strip()
-    return ver if ver.startswith("v") else f"v{ver}"
+    return APP_VERSION
+
 
 
 def save_runtime_config(new_cfg: dict) -> dict:

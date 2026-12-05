@@ -194,6 +194,10 @@ export function renderLatex(targetEl = null) {
         });
     }
 }
+function genUniqueEmptyChatTitle() {
+    const num = Math.floor(Math.random() * 5) + 1;
+    return `empty-chat-title-${num}`
+}
 
 function buildEmptyStateHtml() {
     const activePreset = App.presetsCache.find(p => p.id === App.activePresetId);
@@ -202,8 +206,8 @@ function buildEmptyStateHtml() {
         : t('default');
     return `
         <div class="empty-chat-hero">
-            <div class="empty-chat-badge"><i class="fi-filled fi-sparkles"></i> ${escapeHtml(modelLabel)}</div>
-            <h2>${escapeHtml(t('empty-chat-title'))}</h2>
+            <div class="empty-chat-badge"><i class="fi-filled fi-sparkle"></i> ${escapeHtml(modelLabel)}</div>
+            <h2>${escapeHtml(t(genUniqueEmptyChatTitle()))}</h2>
             <p>${escapeHtml(t('empty-chat-sub'))}</p>
         </div>`;
 }

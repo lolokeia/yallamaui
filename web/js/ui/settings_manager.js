@@ -169,7 +169,7 @@ function captureModalSnapshot(tab) {
 }
 
 function getActiveModalTab() {
-    for (const name of ['llm', 'users', 'config', 'searxng']) {
+    for (const name of ['llm', 'users', 'config', 'searxng', 'stats', 'updates']) {
         const pane = document.getElementById(`tabPane_${name}`);
         if (pane && pane.style.display !== 'none') return name;
     }
@@ -209,7 +209,7 @@ export async function switchModalTab(tab, skipGuard = false) {
         if (!ok) return;
     }
 
-    const tabs = ['llm', 'users', 'config', 'searxng'];
+    const tabs = ['llm', 'users', 'config', 'searxng', 'stats', 'updates'];
     tabs.forEach(name => {
         const btn = document.getElementById(`modalTab_${name}`);
         const pane = document.getElementById(`tabPane_${name}`);
@@ -230,6 +230,13 @@ export async function switchModalTab(tab, skipGuard = false) {
     }
     if (tab === 'config' && hasPerm('config.manage')) await loadAdminConfigSection('config');
     if (tab === 'searxng' && hasPerm('config.manage')) await loadAdminConfigSection('searxng');
+    if (tab === 'stats' && hasPerm('config.manage')) await loadAdminStats();
+
+    if (tab === 'updates') {
+        const verEl = document.getElementById('updCurrentVersionVal');
+        if (verEl) verEl.textContent = App.appVersion || 'v1.1.0';
+    }
+
     markSettingsClean(tab);
 }
 
@@ -890,6 +897,162 @@ async function renderSkillsEditorBlock(container) {
     });
 }
 
+
+let _latestUpdateInfo = null;
+
+export async function checkSystemUpdates() {
+    const checkBtn = document.getElementById('btnCheckUpdates');
+    const applyBtn = document.getElementById('btnApplyUpdate');
+    const box = document.getElementById('updResultBox');
+    const headline = document.getElementById('updStatusHeadline');
+    const notes = document.getElementById('updReleaseNotes');
+
+    if (checkBtn) checkBtn.disabled = true;
+    try {
+        const res = await apiFetch(`${App.API_BASE}/api/system/updates/check`);
+        const data = await res.json();
+        if (!res.ok) {
+            TOAST.errorToast(t('toast-error'), data.detail || t('err-request'));
+            return;
+        }
+        _latestUpdateInfo = data;
+        if (box) box.style.display = 'block';
+        if (notes) notes.textContent = data.notes || '';
+
+        if (data.has_update) {
+            if (headline) {
+                headline.style.color = 'var(--green)';
+                headline.textContent = t('upd-available', {
+                    version: data.latest_version,
+                    date: data.published_at || ''
+                });
+            }
+            if (applyBtn) applyBtn.style.display = 'inline-flex';
+        } else {
+            if (headline) {
+                headline.style.color = 'var(--text-active)';
+                headline.textContent = t('upd-up-to-date', {
+                    version: data.current_version
+                });
+            }
+            if (applyBtn) applyBtn.style.display = 'none';
+        }
+    } catch (e) {
+        TOAST.errorToast(t('toast-error'), e.message);
+    } finally {
+        if (checkBtn) checkBtn.disabled = false;
+    }
+}
+
+export async function applySystemUpdate() {
+    if (!_latestUpdateInfo?.download_url) return;
+    const ok = await MODAL.confirm(
+        t('upd-install-btn'),
+        t('upd-confirm-install', { version: _latestUpdateInfo.latest_version }),
+        false
+    );
+    if (!ok) return;
+
+    const applyBtn = document.getElementById('btnApplyUpdate');
+    if (applyBtn) applyBtn.disabled = true;
+    try {
+        const res = await apiFetch(`${App.API_BASE}/api/system/updates/apply`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ download_url: _latestUpdateInfo.download_url }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            TOAST.errorToast(t('toast-error'), data.detail || t('err-request'));
+            return;
+        }
+        await MODAL.alert(
+            t('upd-installed-title'),
+            t('upd-installed-msg', {
+                count: data.updated_files,
+                version: _latestUpdateInfo.latest_version
+            })
+        );
+        window.location.reload();
+    } catch (e) {
+        TOAST.errorToast(t('toast-error'), e.message);
+    } finally {
+        if (applyBtn) applyBtn.disabled = false;
+    }
+}
+
+export async function loadAdminStats() {
+    const box = document.getElementById('statsContainer');
+    if (!box) return;
+    const days = Number(document.getElementById('statsDaysSelect')?.value ?? 30);
+    const res = await apiFetch(`${App.API_BASE}/api/admin/stats?days=${days}`);
+    if (!res.ok) return;
+    const data = await res.json();
+
+    const userRows = (data.by_user || []).map(u => `
+        <tr>
+            <td><strong>${escapeHtml(u.username)}</strong></td>
+            <td>${Number(u.requests).toLocaleString()}</td>
+            <td>${Number(u.input_new).toLocaleString()}</td>
+            <td>${Number(u.input_cached).toLocaleString()}</td>
+            <td>${Number(u.output_tokens).toLocaleString()}</td>
+            <td><strong>${Number(u.total_tokens).toLocaleString()}</strong></td>
+            <td>${Number(u.avg_tps || 0).toFixed(1)} ${escapeHtml(t('speed'))}</td>
+        </tr>
+    `).join('') || `<tr><td colspan="7" style="text-align:center; color:var(--text-inactive);">${escapeHtml(t('stats-no-data'))}</td></tr>`;
+
+    const modelRows = (data.by_model || []).map(m => `
+        <tr>
+            <td><strong>${escapeHtml(m.model)}</strong></td>
+            <td>${escapeHtml(m.provider || '')}</td>
+            <td>${Number(m.requests).toLocaleString()}</td>
+            <td><strong>${Number(m.total_tokens).toLocaleString()}</strong></td>
+            <td>${Number(m.avg_tps || 0).toFixed(1)} ${escapeHtml(t('speed'))}</td>
+        </tr>
+    `).join('') || `<tr><td colspan="5" style="text-align:center; color:var(--text-inactive);">${escapeHtml(t('stats-no-data'))}</td></tr>`;
+
+    box.innerHTML = `
+        <div class="fg-card">
+            <h4 style="margin-bottom:8px; font-size:14px;">${escapeHtml(t('stats-by-user'))}</h4>
+            <div class="md-table-wrap">
+                <table class="md-table">
+                    <thead>
+                        <tr>
+                            <th>${escapeHtml(t('stats-col-user'))}</th>
+                            <th>${escapeHtml(t('stats-col-requests'))}</th>
+                            <th>${escapeHtml(t('stats-col-in-new'))}</th>
+                            <th>${escapeHtml(t('stats-col-kv-cache'))}</th>
+                            <th>${escapeHtml(t('stats-col-output'))}</th>
+                            <th>${escapeHtml(t('stats-col-total'))}</th>
+                            <th>${escapeHtml(t('stats-col-speed'))}</th>
+                        </tr>
+                    </thead>
+                    <tbody>${userRows}</tbody>
+                </table>
+            </div>
+        </div>
+        <div class="fg-card">
+            <h4 style="margin-bottom:8px; font-size:14px;">${escapeHtml(t('stats-by-model'))}</h4>
+            <div class="md-table-wrap">
+                <table class="md-table">
+                    <thead>
+                        <tr>
+                            <th>${escapeHtml(t('stats-col-model'))}</th>
+                            <th>${escapeHtml(t('stats-col-provider'))}</th>
+                            <th>${escapeHtml(t('stats-col-requests'))}</th>
+                            <th>${escapeHtml(t('stats-col-total'))}</th>
+                            <th>${escapeHtml(t('stats-col-speed'))}</th>
+                        </tr>
+                    </thead>
+                    <tbody>${modelRows}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+
+
 export function initSettingsEvents() {
     document.getElementById('usersListContainer')?.addEventListener('click', async (e) => {
         const row = e.target.closest('[data-edit-user]');
@@ -910,6 +1073,14 @@ export function initSettingsEvents() {
         if (userObj) fillUserForm(userObj);
     });
 
+    document.getElementById('btnCheckUpdates')?.addEventListener('click', checkSystemUpdates);
+    document.getElementById('btnApplyUpdate')?.addEventListener('click', applySystemUpdate);
+
+
+    document.getElementById('statsDaysSelect')?.addEventListener('change', loadAdminStats);
+    document.getElementById('btnRefreshStats')?.addEventListener('click', loadAdminStats);
+
+
     document.getElementById('providerDynamicFields')?.addEventListener('click', (e) => {
         if (e.target.closest('.fg-fetch-models-btn')) {
             fetchProviderModels();
@@ -926,3 +1097,4 @@ export function initSettingsEvents() {
     });
 
 }
+

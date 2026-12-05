@@ -1,4 +1,4 @@
-import { App, Bus } from './core/state.js';
+import { App, Bus, apiFetch } from './core/state.js';
 import { initLanguages, setLanguage } from './core/i18n.js';
 import { initChatViewEvents, renderMessages } from './ui/chat_view.js';
 import {
@@ -37,10 +37,13 @@ function toggleSidebar(forceClose = false) {
 }
 
 function logout() {
-    fetch('/api/logout', { method: 'POST' }).then(() => {
-        window.location.href = '/login';
-    });
+    apiFetch('/api/logout', { method: 'POST' })
+        .catch(() => {})
+        .finally(() => {
+            window.location.href = '/login';
+        });
 }
+
 
 function attachImageFiles(fileList) {
     const isMm = Boolean(document.getElementById('multimodalCheck')?.checked);
@@ -154,9 +157,10 @@ function bindGlobalUI() {
 
 
     // Settings Modal Tabs
-    ['llm', 'users', 'config', 'searxng'].forEach(tab => {
+    ['llm', 'users', 'config', 'searxng', 'stats', 'updates'].forEach(tab => {
         document.getElementById(`modalTab_${tab}`)?.addEventListener('click', () => switchModalTab(tab));
     });
+
 
     // Presets & LLM controls
     document.getElementById('presetSelect')?.addEventListener('change', (e) => selectPreset(e.target.value));

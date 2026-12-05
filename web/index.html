@@ -137,6 +137,12 @@
                     <button type="button" id="modalTab_searxng" class="preset-tab" data-perm="config.manage">
                         <i class="fi-filled fi-search"></i> <span data-lkey="SearXNG">SearXNG</span>
                     </button>
+                    <button type="button" id="modalTab_updates" class="preset-tab" data-perm="config.manage">
+                        <i class="fi-filled fi-arrow_download"></i> <span data-lkey="tab-updates">Updates & Credits</span>
+                    </button>
+                    <button type="button" id="modalTab_stats" class="preset-tab" data-perm="config.manage">
+                        <i class="fi-filled fi-data_bar_vertical"></i> <span data-lkey="tab-stats">Statistics</span>
+                    </button>
                 </div>
                 <button type="button" id="btnCloseSettings" class="close-btn">✕</button>
             </div>
@@ -320,7 +326,48 @@
                 </div>
             </div>
 
-            <div id="settingsAppVersion" class="settings-version-footer">Application version: v1.0.0</div>
+            <div id="tabPane_updates" style="display:none;">
+                <div class="fg-card" style="margin-bottom:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                        <div>
+                            <div style="font-size:12px; color:var(--text-inactive);" data-lkey="upd-current-ver">Installed version</div>
+                            <div id="updCurrentVersionVal" style="font-size:17px; font-weight:700; color:var(--text-active); font-family:monospace;">—</div>
+                        </div>
+                        <div class="btn-group" style="margin:0;">
+                            <button type="button" id="btnCheckUpdates" class="btn btn-secondary" data-lkey="upd-check-btn">Check for updates</button>
+                            <button type="button" id="btnApplyUpdate" class="btn btn-primary" style="display:none;" data-lkey="upd-install-btn">Install update</button>
+                        </div>
+                    </div>
+                    <div id="updResultBox" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+                        <div id="updStatusHeadline" style="font-weight:600; font-size:13.5px; margin-bottom:6px;"></div>
+                        <div id="updReleaseNotes" style="font-size:12.5px; color:var(--text-inactive); white-space:pre-line; max-height:200px; overflow-y:auto;"></div>
+                    </div>
+                </div>
+                <div class="fg-card">
+                    <h4 style="margin-bottom:6px; font-size:14px;" data-lkey="credits-title">Credits & License</h4>
+                    <p style="font-size:13px; color:var(--text-inactive); line-height:1.55;" data-lkey="credits-body">
+                        Created by <strong>lolokeia</strong> • Distributed under the <strong>MIT License</strong>.<br>
+                    </p>
+                    <div style="margin-top:8px;">
+                        <a href="https://github.com/lolokeia/yallamaui" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none; font-size:12px;">GitHub</a>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tabPane_stats" style="display:none;">
+                <div class="preset-bar">
+                      <select id="statsDaysSelect" style="max-width:220px;">
+                          <option value="1" data-lkey="stats-days-1">Today (1 day)</option>
+                          <option value="7" data-lkey="stats-days-7">Last 7 days</option>
+                          <option value="30" selected data-lkey="stats-days-30">Last 30 days</option>
+                          <option value="0" data-lkey="stats-days-all">All time</option>
+                      </select>
+                      <button type="button" id="btnRefreshStats" class="btn btn-secondary">↻</button>
+                </div>
+                <div id="statsContainer" style="display:flex; flex-direction:column; gap:14px;"></div>
+            </div>
+
+
         </div>
     </div>
 
