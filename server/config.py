@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 APP_NAME = "YAllamaUI"
-APP_VERSION = "v1.1.0"
+APP_VERSION = "v1.1.1"
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SERVER_DIR = ROOT_DIR / "server"

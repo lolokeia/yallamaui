@@ -9,7 +9,7 @@ from pathlib import Path
 from . import config
 
 GITHUB_REPO = "lolokeia/yallamaui"
-LATEST_RELEASE_API = f"https://github.com{GITHUB_REPO}/releases/latest"
+LATEST_RELEASE_API = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 PROTECTED_TOP_LEVEL = {
     "users.json",
@@ -78,8 +78,8 @@ def check_for_updates() -> dict:
 
 def apply_update(download_url: str) -> dict:
     allowed_prefixes = (
-        f"https://github.com{GITHUB_REPO}/",
-        f"https://github.com{GITHUB_REPO}/",
+        f"https://github.com/{GITHUB_REPO}/",
+        f"https://github.com/{GITHUB_REPO}/",
         "https://github.com",
         "https://githubusercontent.com",
     )
