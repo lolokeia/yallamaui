@@ -102,6 +102,7 @@ Ensure you have python 3.12+ installed (and added to PATH)
 <details>
   
 <summary> <b>For Ollama backend</b> </summary>
+
 * Download latest release
 * Unpack it into favorite folder
 * open start.bat if you are on **Windows**
