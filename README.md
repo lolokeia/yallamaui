@@ -64,8 +64,8 @@ A lightweight web home for your AIs!
     * use_skill
 
 * Search support
- * basic DuckDuckGO search included
- * But you can connect SearXNG
+  * basic DuckDuckGO search included
+  * But you can connect SearXNG
 
 ## Quick start
 
